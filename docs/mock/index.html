@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>生産量管理 モック</title>
+<meta name="claude:search" content="水耕栽培レタスの出荷量を記録するアプリの画面モックです。ログイン、登録、編集、一覧、合計、グラフの画面を見本データで操作できます。iPhone の縦向きに合わせた明るい緑色の画面です。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style type="text/tailwindcss">
+  @layer components {
+    .card   { @apply rounded-2xl border border-stone-200 bg-white p-4; }
+    .label  { @apply mb-1 block text-sm font-bold text-stone-600; }
+    .field  { @apply h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-base; }
+    .choice { @apply h-14 rounded-xl border-2 border-stone-300 bg-white text-base font-bold text-stone-700; }
+    .choice[aria-pressed="true"] { @apply border-green-700 bg-green-700 text-white; }
+    .primary   { @apply h-14 w-full rounded-xl bg-green-700 text-lg font-bold text-white active:bg-green-800; }
+    .secondary { @apply h-12 w-full rounded-xl border-2 border-stone-300 bg-white font-bold text-stone-700; }
+    .danger    { @apply h-12 w-full rounded-xl border-2 border-red-600 bg-white font-bold text-red-700; }
+    .tab    { @apply flex h-14 flex-1 items-center justify-center text-sm font-bold text-stone-500; }
+    .tab[aria-current="page"] { @apply bg-green-50 text-green-800 shadow-[inset_0_3px_0_var(--color-green-700)]; }
+    .seg    { @apply h-11 flex-1 rounded-lg font-bold text-stone-600; }
+    .seg[aria-pressed="true"] { @apply bg-white text-green-800 shadow; }
+    .error  { @apply rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700; }
+  }
+</style>
+</head>
+<body class="min-h-screen bg-stone-100 text-stone-900">
+
+<!-- S-01 ログイン -->
+<section id="login" class="mx-auto max-w-sm px-4 pt-16">
+  <h1 class="mb-6 text-center text-2xl font-bold text-green-800">生産量管理</h1>
+  <form id="loginForm" class="card space-y-4" novalidate>
+    <p id="loginError" class="error" role="alert" hidden></p>
+    <label class="block"><span class="label">メールアドレス</span>
+      <input id="email" type="email" class="field" autocomplete="username"></label>
+    <label class="block"><span class="label">パスワード</span>
+      <input id="password" type="password" class="field" autocomplete="current-password"></label>
+    <button class="primary">ログイン</button>
+  </form>
+  <p class="mt-4 text-center text-xs text-stone-500">
+    ※モックです。何か入力すればログインできます（本物のパスワードは入れないでください）。<br>
+    メールが b で始まると Bさん、それ以外は Aさんになります。パスワード「ng」で失敗の表示を確認できます。
+  </p>
+</section>
+
+<div id="app" hidden>
+  <header class="sticky top-0 z-10 border-b border-stone-200 bg-white pt-[env(safe-area-inset-top)]">
+    <div class="mx-auto flex max-w-2xl items-center justify-between px-4 py-2">
+      <h1 id="title" class="text-xl font-bold"></h1>
+      <div class="flex items-center gap-3 text-sm">
+        <span id="who" class="text-stone-600"></span>
+        <button id="logout" class="h-11 rounded-lg border border-stone-300 px-3 font-bold">ログアウト</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-2xl space-y-4 px-4 pt-4 pb-28">
+    <p id="notice" class="rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800" role="status" hidden></p>
+
+    <!-- S-02 登録 / S-03 編集（同じ入力欄を使う） -->
+    <form id="recordForm" data-screen="new edit" class="card space-y-4" novalidate>
+      <ul id="formErrors" class="error list-inside list-disc" role="alert" hidden></ul>
+      <label class="block"><span class="label">日付</span>
+        <input id="date" type="date" class="field"></label>
+      <div><span class="label">種類</span>
+        <div id="types" class="grid grid-cols-2 gap-2"></div></div>
+      <div><span class="label">規格</span>
+        <div id="sizes" class="grid grid-cols-2 gap-2"></div></div>
+      <div id="quantityBox">
+        <label class="label" for="quantity">個数</label>
+        <div class="flex gap-2">
+          <button type="button" data-step="-1" class="choice w-14 shrink-0 text-2xl" aria-label="1つ減らす">−</button>
+          <input id="quantity" type="text" inputmode="numeric" class="field h-14 text-center text-2xl font-bold">
+          <button type="button" data-step="1" class="choice w-14 shrink-0 text-2xl" aria-label="1つ増やす">＋</button>
+        </div>
+      </div>
+      <label id="gramsBox" class="block" hidden><span class="label">グラム数</span>
+        <input id="grams" type="text" inputmode="numeric" class="field h-14 text-center text-2xl font-bold"></label>
+      <p class="flex items-baseline justify-between rounded-xl bg-stone-100 px-4 py-3">
+        <span class="text-sm font-bold text-stone-600">合計</span>
+        <span id="preview" class="text-2xl font-bold"></span>
+      </p>
+      <button id="submit" class="primary"></button>
+      <div id="editButtons" class="space-y-2">
+        <button type="button" id="delete" class="danger">削除する</button>
+        <button type="button" id="back" class="secondary">一覧に戻る</button>
+      </div>
+    </form>
+
+    <!-- S-04 一覧 -->
+    <div data-screen="list" class="space-y-4">
+      <div class="card space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block min-w-0"><span class="label">種類</span><select id="fType" class="field"></select></label>
+          <label class="block min-w-0"><span class="label">規格</span><select id="fSize" class="field"></select></label>
+        </div>
+        <div><span class="label">期間</span>
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            <input id="fFrom" type="date" class="field" aria-label="開始日">〜
+            <input id="fTo" type="date" class="field" aria-label="終了日">
+          </div>
+        </div>
+      </div>
+      <ul id="records" class="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white"></ul>
+    </div>
+
+    <!-- S-05 合計 / S-06 グラフ の共通の切り替え -->
+    <div data-screen="totals charts" class="space-y-3">
+      <div class="flex gap-1 rounded-xl bg-stone-200 p-1">
+        <button type="button" class="seg" data-unit="day">日別</button>
+        <button type="button" class="seg" data-unit="month">月別</button>
+      </div>
+      <select id="period" class="field" aria-label="表示する期間"></select>
+    </div>
+
+    <!-- S-05 合計 -->
+    <div data-screen="totals" class="card overflow-hidden !p-0">
+      <table class="w-full text-right tabular-nums">
+        <thead class="bg-stone-50 text-sm text-stone-600">
+          <tr><th id="keyHead" class="px-3 py-2 text-left"></th><th class="px-2">ミックス</th><th class="px-2">レタス</th><th class="px-3">全体</th></tr>
+        </thead>
+        <tbody id="totalRows" class="divide-y divide-stone-200"></tbody>
+      </table>
+      <p class="border-t border-stone-200 px-3 py-2 text-right text-xs text-stone-500">単位：g</p>
+    </div>
+
+    <!-- S-06 グラフ -->
+    <div data-screen="charts" class="space-y-4">
+      <div class="card">
+        <h2 class="mb-2 font-bold">推移（g）</h2>
+        <div class="relative h-64"><canvas id="trend" role="img" aria-label="グラム数の推移。数値は合計の画面の表で確認できます"></canvas></div>
+      </div>
+      <div class="card space-y-3">
+        <h2 class="font-bold">種類別の割合</h2>
+        <select id="ratioMonth" class="field" aria-label="割合を表示する月"></select>
+        <div id="ratioBox" class="relative h-48"><canvas id="ratio" role="img" aria-label="種類別の割合"></canvas></div>
+        <ul id="ratioText" class="space-y-1 text-sm"></ul>
+      </div>
+    </div>
+  </main>
+
+  <nav class="fixed inset-x-0 bottom-0 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
+    <div class="mx-auto flex max-w-2xl">
+      <button class="tab" data-go="new">登録</button>
+      <button class="tab" data-go="list">一覧</button>
+      <button class="tab" data-go="totals">合計</button>
+      <button class="tab" data-go="charts">グラフ</button>
+    </div>
+  </nav>
+</div>
+
+<dialog id="confirm" class="m-auto w-72 rounded-2xl p-5 backdrop:bg-black/40">
+  <p class="mb-4 text-center text-lg font-bold">削除しますか？</p>
+  <form method="dialog" class="grid grid-cols-2 gap-2">
+    <button value="no" class="secondary">いいえ</button>
+    <button value="yes" class="danger">はい</button>
+  </form>
+</dialog>
+
+<script>
+// モック用。データはこのページの中だけにあり、再読み込みすると最初に戻る
+const TYPES = { mix: "ミックス", lettuce: "レタスのみ" };
+const SIZES = {
+  g250: { label: "250g", grams: 250 },
+  g500: { label: "500g", grams: 500 },
+  sample: { label: "サンプル", option: "サンプル（50g）", grams: 50 },
+  fraction: { label: "端数", grams: null },
+};
+const COLORS = { mix: "#2a78d6", lettuce: "#eb6834" };
+const TITLES = { new: "登録", edit: "編集", list: "一覧", totals: "合計", charts: "グラフ" };
+
+const $ = (id) => document.getElementById(id);
+const all = (selector) => document.querySelectorAll(selector);
+const iso = (d) => d.toISOString().slice(0, 10);
+const TODAY = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+const num = (n) => n.toLocaleString("ja-JP");
+const md = (date) => `${+date.slice(5, 7)}/${+date.slice(8)}`;
+const sum = (list) => list.reduce((total, r) => total + r.grams, 0);
+
+// 見本データ：今日からさかのぼって約1年分
+let nextId = 1;
+let records = [];
+for (let ago = 0; ago < 400; ago++) {
+  const d = new Date(TODAY + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() - ago);
+  if (ago % 7 === 3 || ago % 7 === 5) continue;
+  for (let i = 0; i <= ago % 2; i++) {
+    const size = ["g250", "g500", "g250", "sample", "fraction"][(ago + i * 2) % 5];
+    const quantity = size === "fraction" ? null : 1 + ((ago * 7 + i) % 6);
+    records.push({
+      id: nextId++, date: iso(d), type: (ago + i) % 3 === 0 ? "lettuce" : "mix", size, quantity,
+      grams: size === "fraction" ? 80 + ((ago * 13) % 150) : SIZES[size].grams * quantity,
+      user: ago % 4 === 0 ? "Aさん" : "Bさん",
+    });
+  }
+}
+
+const state = { user: "", screen: "new", editing: null, type: null, size: null, unit: "day", periods: {} };
+let trendChart, ratioChart;
+
+function show(screen, notice = "") {
+  state.screen = screen;
+  all("[data-screen]").forEach((el) => (el.hidden = !el.dataset.screen.split(" ").includes(screen)));
+  all("[data-go]").forEach((el) => {
+    const current = el.dataset.go === (screen === "edit" ? "list" : screen);
+    el.toggleAttribute("aria-current", current);
+    if (current) el.setAttribute("aria-current", "page");
+  });
+  $("title").textContent = TITLES[screen];
+  $("notice").textContent = notice;
+  $("notice").hidden = !notice;
+  if (screen === "list") renderList();
+  if (screen === "totals" || screen === "charts") renderPeriods();
+  window.scrollTo(0, 0);
+}
+
+// ---- 登録・編集 ----
+function openForm(record) {
+  state.editing = record;
+  state.type = record?.type ?? null;
+  state.size = record?.size ?? null;
+  $("date").value = record?.date ?? TODAY;
+  $("quantity").value = record?.quantity ?? "";
+  $("grams").value = record?.size === "fraction" ? record.grams : "";
+  $("formErrors").hidden = true;
+  $("submit").textContent = record ? "保存する" : "登録する";
+  $("editButtons").hidden = !record;
+  updateForm();
+  show(record ? "edit" : "new");
+}
+
+function currentGrams() {
+  if (state.size === "fraction") return Number($("grams").value) || 0;
+  return (SIZES[state.size]?.grams ?? 0) * (Number($("quantity").value) || 0);
+}
+
+function updateForm() {
+  all("#types button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.value === state.type));
+  all("#sizes button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.value === state.size));
+  $("quantityBox").hidden = state.size === "fraction";
+  $("gramsBox").hidden = state.size !== "fraction";
+  $("preview").textContent = `${num(currentGrams())} g`;
+}
+
+function choices(box, entries, key) {
+  for (const [value, label] of entries) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "choice";
+    b.dataset.value = value;
+    b.textContent = label;
+    b.onclick = () => { state[key] = value; updateForm(); };
+    $(box).append(b);
+  }
+}
+
+$("recordForm").onsubmit = (event) => {
+  event.preventDefault();
+  const date = $("date").value;
+  const fraction = state.size === "fraction";
+  const raw = $(fraction ? "grams" : "quantity").value.trim();
+  const max = fraction ? 99999 : 999;
+  const errors = [];
+  if (!date) errors.push("日付を選んでください");
+  else if (date > TODAY) errors.push("未来の日付は登録できません");
+  if (!state.type) errors.push("種類を選んでください");
+  if (!state.size) errors.push("規格を選んでください");
+  else if (!/^\d+$/.test(raw) || +raw < 1 || +raw > max)
+    errors.push(`${fraction ? "グラム数" : "個数"}は1〜${num(max)}の整数で入力してください`);
+
+  $("formErrors").replaceChildren(...errors.map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  $("formErrors").hidden = !errors.length;
+  if (errors.length) return window.scrollTo(0, 0);
+
+  const data = { date, type: state.type, size: state.size, quantity: fraction ? null : +raw, grams: currentGrams() };
+  const detail = fraction
+    ? `端数 ${num(data.grams)}g`
+    : `${SIZES[data.size].label} × ${data.quantity}個（${num(data.grams)}g）`;
+  const summary = `${md(date)} ${TYPES[data.type]} ${detail}`;
+
+  if (state.editing) {
+    Object.assign(state.editing, data);
+    show("list", `${summary}に保存しました`);
+  } else {
+    records.push({ id: nextId++, user: state.user, ...data });
+    openForm(null);
+    show("new", `${summary}を登録しました`);
+  }
+};
+
+// ---- 一覧 ----
+function renderList() {
+  const found = records
+    .filter((r) =>
+      (!$("fType").value || r.type === $("fType").value) &&
+      (!$("fSize").value || r.size === $("fSize").value) &&
+      (!$("fFrom").value || r.date >= $("fFrom").value) &&
+      (!$("fTo").value || r.date <= $("fTo").value))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+  $("records").innerHTML = found.slice(0, 50).map((r) => `
+    <li><button data-id="${r.id}" class="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-stone-100">
+      <span class="min-w-0 flex-1">
+        <span class="block font-bold">${md(r.date)}<span class="ml-2">${TYPES[r.type]}</span></span>
+        <span class="flex items-baseline gap-3 text-sm text-stone-600 tabular-nums">
+          <span class="w-28">${r.quantity ? `${SIZES[r.size].label} × ${r.quantity}` : "端数"}</span>
+          <span class="w-16 text-right text-base font-bold text-stone-900">${num(r.grams)}g</span>
+          <span class="ml-auto">${r.user}</span>
+        </span>
+      </span>
+      <span class="text-xl text-stone-400" aria-hidden="true">›</span>
+    </button></li>`).join("")
+    || `<li class="px-4 py-8 text-center text-stone-500">記録がありません</li>`;
+
+  if (found.length > 50)
+    $("records").insertAdjacentHTML("beforeend",
+      `<li class="px-4 py-3 text-center text-sm text-stone-500">新しい50件を表示中（全${found.length}件）</li>`);
+}
+
+// ---- 合計・グラフ ----
+function fillSelect(select, values, label, keep) {
+  select.replaceChildren(...values.map((v) => new Option(label(v), v)));
+  select.value = values.includes(keep) ? keep : values[0];
+}
+
+const yearMonth = (m) => `${m.slice(0, 4)}年${+m.slice(5)}月`;
+const monthList = () => [...new Set([TODAY.slice(0, 7), ...records.map((r) => r.date.slice(0, 7))])].sort().reverse();
+
+function renderPeriods() {
+  const day = state.unit === "day";
+  const values = day ? monthList() : [...new Set(monthList().map((m) => m.slice(0, 4)))];
+  all("[data-unit]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.unit === state.unit));
+  fillSelect($("period"), values, day ? yearMonth : (y) => `${y}年`, state.periods[state.unit]);
+  state.screen === "totals" ? renderTotals() : renderCharts();
+}
+
+// 選んだ期間の記録を、日（または月）ごと・種類ごとに足す
+function totals() {
+  const length = state.unit === "day" ? 10 : 7;
+  const result = {};
+  for (const r of records.filter((r) => r.date.startsWith($("period").value))) {
+    const row = (result[r.date.slice(0, length)] ??= { mix: 0, lettuce: 0 });
+    row[r.type] += r.grams;
+  }
+  return result;
+}
+
+function renderTotals() {
+  const day = state.unit === "day";
+  $("keyHead").textContent = day ? "日付" : "月";
+  $("totalRows").innerHTML = Object.entries(totals()).sort().reverse().map(([key, v]) => `
+    <tr><th class="px-3 py-3 text-left font-normal">${day ? md(key) : `${+key.slice(5)}月`}</th>
+      <td class="px-2">${num(v.mix)}</td><td class="px-2">${num(v.lettuce)}</td>
+      <td class="px-3 font-bold">${num(v.mix + v.lettuce)}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="px-3 py-8 text-center text-stone-500">記録がありません</td></tr>`;
+}
+
+function renderCharts() {
+  const day = state.unit === "day";
+  const period = $("period").value;
+  const length = day ? new Date(Date.UTC(+period.slice(0, 4), +period.slice(5), 0)).getUTCDate() : 12;
+  const data = totals();
+  const keys = Array.from({ length }, (_, i) => `${period}-${String(i + 1).padStart(2, "0")}`);
+
+  trendChart?.destroy();
+  trendChart = new Chart($("trend"), {
+    type: "bar",
+    data: {
+      labels: keys.map((_, i) => `${i + 1}${day ? "日" : "月"}`),
+      datasets: Object.entries(TYPES).map(([type, label]) => ({
+        label, data: keys.map((k) => data[k]?.[type] ?? 0), backgroundColor: COLORS[type],
+        // 2色が重なる棒だけ、境目に白い線を入れる（単色の棒は削らない）
+        borderColor: "#fff", borderRadius: 4, maxBarThickness: 24,
+        borderWidth: (c) => (type === "lettuce" && data[keys[c.dataIndex]]?.mix ? { bottom: 2 } : 0),
+      })),
+    },
+    options: {
+      maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { maxRotation: 0 } },
+        y: { stacked: true, beginAtZero: true, grid: { color: "#eee" }, border: { display: false } },
+      },
+      plugins: {
+        legend: { labels: { boxWidth: 12, color: "#57534e" } },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label} ${num(c.raw)}g` } },
+      },
+    },
+  });
+
+  fillSelect($("ratioMonth"), monthList(), yearMonth, $("ratioMonth").value);
+  renderRatio();
+}
+
+function renderRatio() {
+  const month = records.filter((r) => r.date.startsWith($("ratioMonth").value));
+  const values = Object.keys(TYPES).map((type) => sum(month.filter((r) => r.type === type)));
+  const total = values[0] + values[1];
+
+  ratioChart?.destroy();
+  $("ratioBox").hidden = !total;
+  if (total) ratioChart = new Chart($("ratio"), {
+    type: "doughnut",
+    data: { labels: Object.values(TYPES), datasets: [{ data: values, backgroundColor: Object.values(COLORS), borderColor: "#fff", borderWidth: 2 }] },
+    options: {
+      maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${num(c.raw)}g` } } },
+    },
+  });
+
+  $("ratioText").innerHTML = total
+    ? Object.entries(TYPES).map(([type, label], i) => `
+      <li class="flex items-center gap-2"><span class="size-3 rounded-sm" style="background:${COLORS[type]}"></span>
+        ${label}<span class="ml-auto tabular-nums">${num(values[i])}g（${Math.round((values[i] / total) * 100)}%）</span></li>`).join("")
+    : `<li class="py-4 text-center text-stone-500">記録がありません</li>`;
+}
+
+// ---- 操作のつなぎ込み ----
+choices("types", Object.entries(TYPES), "type");
+choices("sizes", Object.entries(SIZES).map(([k, v]) => [k, v.option ?? v.label]), "size");
+$("fType").replaceChildren(new Option("すべて", ""), ...Object.entries(TYPES).map(([v, l]) => new Option(l, v)));
+$("fSize").replaceChildren(new Option("すべて", ""), ...Object.entries(SIZES).map(([v, s]) => new Option(s.option ?? s.label, v)));
+$("date").max = TODAY;
+
+$("loginForm").onsubmit = (event) => {
+  event.preventDefault();
+  const email = $("email").value.trim();
+  const ok = email && $("password").value && $("password").value !== "ng";
+  $("loginError").textContent = "メールアドレスかパスワードが違います";
+  $("loginError").hidden = !!ok;
+  if (!ok) return;
+  state.user = email.toLowerCase().startsWith("b") ? "Bさん" : "Aさん";
+  $("who").textContent = state.user;
+  $("password").value = "";
+  $("login").hidden = true;
+  $("app").hidden = false;
+  openForm(null);
+};
+$("logout").onclick = () => { $("app").hidden = true; $("login").hidden = false; };
+
+all("[data-go]").forEach((b) => (b.onclick = () => (b.dataset.go === "new" ? openForm(null) : show(b.dataset.go))));
+all("[data-step]").forEach((b) => (b.onclick = () => {
+  const next = (Number($("quantity").value) || 0) + Number(b.dataset.step);
+  $("quantity").value = Math.min(999, Math.max(1, next));
+  updateForm();
+}));
+$("quantity").oninput = $("grams").oninput = updateForm;
+
+["fType", "fSize", "fFrom", "fTo"].forEach((id) => ($(id).onchange = renderList));
+$("records").onclick = (event) => {
+  const id = event.target.closest("[data-id]")?.dataset.id;
+  if (id) openForm(records.find((r) => r.id === Number(id)));
+};
+
+$("back").onclick = () => show("list");
+$("delete").onclick = () => { $("confirm").returnValue = ""; $("confirm").showModal(); };
+$("confirm").onclose = () => {
+  if ($("confirm").returnValue !== "yes") return;
+  records = records.filter((r) => r !== state.editing);
+  show("list", "削除しました");
+};
+
+all("[data-unit]").forEach((b) => (b.onclick = () => { state.unit = b.dataset.unit; renderPeriods(); }));
+$("period").onchange = () => { state.periods[state.unit] = $("period").value; renderPeriods(); };
+$("ratioMonth").onchange = renderRatio;
+</script>
+</body>
+</html>
