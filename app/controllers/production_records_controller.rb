@@ -1,4 +1,18 @@
 class ProductionRecordsController < ApplicationController
+  LIST_LIMIT = 50
+
+  def index
+    @filter = {
+      product_type: params[:product_type],
+      size: params[:size],
+      from: ProductionRecord.parse_date(params[:from]),
+      to: ProductionRecord.parse_date(params[:to])
+    }
+    records = ProductionRecord.filtered(**@filter)
+    @total = records.count
+    @records = records.newest_first.includes(:user).limit(LIST_LIMIT)
+  end
+
   def new
     @record = ProductionRecord.new(recorded_on: Date.current)
   end

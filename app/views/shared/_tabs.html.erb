@@ -1,0 +1,9 @@
+<% tab_class = "flex h-14 flex-1 items-center justify-center text-sm font-bold text-stone-500 aria-[current=page]:bg-green-50 aria-[current=page]:text-green-800 aria-[current=page]:shadow-[inset_0_3px_0_var(--color-green-700)]" %>
+<% list = controller_name == "production_records" && action_name == "index" %>
+<% register = controller_name == "production_records" && action_name.in?(%w[new create]) %>
+<nav aria-label="画面の切り替え" class="fixed inset-x-0 bottom-0 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
+  <div class="mx-auto flex max-w-2xl">
+    <%= link_to "登録", root_path, class: tab_class, aria: { current: ("page" if register) } %>
+    <%= link_to "一覧", production_records_path, class: tab_class, aria: { current: ("page" if list) } %>
+  </div>
+</nav>

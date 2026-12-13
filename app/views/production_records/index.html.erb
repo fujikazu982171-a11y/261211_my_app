@@ -1,0 +1,62 @@
+<% label_class = "mb-1 block text-sm font-bold text-stone-600" %>
+<% select_class = "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-base" %>
+
+<div class="space-y-4">
+  <%= render "shared/header", title: "一覧" %>
+
+  <%# 入力欄は残したまま、下の結果（turbo-frame）だけを差し替える。条件は URL にも残る %>
+  <%= form_with url: production_records_path, method: :get, class: "space-y-3 rounded-2xl border border-stone-200 bg-white p-4",
+        data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_frame: "records", turbo_action: "replace" } do |form| %>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="min-w-0">
+        <%= form.label :product_type, "種類", class: label_class %>
+        <%= form.select :product_type, ProductionRecord::PRODUCT_TYPES.invert.to_a,
+              { include_blank: "すべて", selected: @filter[:product_type] }, class: select_class %>
+      </div>
+      <div class="min-w-0">
+        <%= form.label :size, "規格", class: label_class %>
+        <%= form.select :size, ProductionRecord::SIZES.map { |value, size| [ size[:option] || size[:label], value ] },
+              { include_blank: "すべて", selected: @filter[:size] }, class: select_class %>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="<%= label_class %>">期間</legend>
+      <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <%= render "shared/date_field", form: form, attribute: :from, value: @filter[:from],
+              label: "開始日", placeholder: "開始日", max: nil %>
+        <span aria-hidden="true">〜</span>
+        <%= render "shared/date_field", form: form, attribute: :to, value: @filter[:to],
+              label: "終了日", placeholder: "終了日", max: nil %>
+      </div>
+    </fieldset>
+
+    <div class="text-right">
+      <%= link_to "条件をリセット", production_records_path, class: "inline-flex h-11 items-center text-sm font-bold text-green-800 underline", data: { turbo_frame: "_top" } %>
+    </div>
+  <% end %>
+
+  <turbo-frame id="records" class="block">
+    <ul class="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <% @records.each do |record| %>
+        <li id="<%= dom_id(record) %>" class="px-4 py-3">
+          <p class="font-bold">
+            <%= list_date(record.recorded_on) %>
+            <span class="ml-2"><%= ProductionRecord::PRODUCT_TYPES[record.product_type] %></span>
+          </p>
+          <p class="flex items-baseline gap-3 text-sm text-stone-600 tabular-nums">
+            <span class="w-28 shrink-0"><%= record.fraction? ? "端数" : "#{ProductionRecord::SIZES[record.size][:label]} × #{record.quantity}" %></span>
+            <span class="w-20 shrink-0 text-right text-base font-bold text-stone-900"><%= number_with_delimiter(record.grams) %>g</span>
+            <span class="ml-auto min-w-0 truncate"><%= record.user.name %></span>
+          </p>
+        </li>
+      <% end %>
+
+      <% if @total.zero? %>
+        <li class="px-4 py-8 text-center text-stone-500">記録がありません</li>
+      <% elsif @total > ProductionRecordsController::LIST_LIMIT %>
+        <li id="limit-note" class="px-4 py-3 text-center text-sm text-stone-500">新しい<%= ProductionRecordsController::LIST_LIMIT %>件を表示中（全<%= number_with_delimiter(@total) %>件）</li>
+      <% end %>
+    </ul>
+  </turbo-frame>
+</div>

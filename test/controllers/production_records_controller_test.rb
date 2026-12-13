@@ -22,7 +22,7 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "登録"
     assert_select "input[type=date][value=?]", Date.current.to_s
-    assert_select "[data-record-form-target=dateText]", Date.current.strftime("%Y/%m/%d")
+    assert_select "[data-date-field-target=text]", Date.current.strftime("%Y/%m/%d")
     assert_select "input[type=radio]", 6
     assert_select "input[type=radio][checked]", 0
   end
@@ -58,5 +58,108 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[value=mix][checked]"
     assert_select "input[value=g250][checked]"
     assert_select "#production_record_quantity[value=?]", "1.5"
+  end
+
+  def create_record(attributes = {})
+    @user.production_records.create!(record_params(attributes)[:production_record])
+  end
+
+  # 一覧に表示された記録の id を、上から順に返す
+  def listed_ids
+    css_select("turbo-frame#records li[id^=production_record_]").map { |li| li["id"].delete_prefix("production_record_").to_i }
+  end
+
+  test "未ログインでは一覧を開けない" do
+    get production_records_path
+
+    assert_redirected_to new_session_path
+  end
+
+  test "一覧は新しい日付順で、同じ日は後で登録したものが上" do
+    old = create_record(recorded_on: Date.current - 2)
+    first = create_record
+    second = create_record(size: "fraction", quantity: nil, grams: "130")
+    sign_in_as(users(:two))
+    get production_records_path
+
+    assert_response :success
+    assert_equal [ second.id, first.id, old.id ], listed_ids
+    assert_select "#production_record_#{first.id}", /ミックス.*250g × 4.*1,000g.*Aさん/m
+    assert_select "#production_record_#{second.id}", /端数.*130g/m
+    assert_select "nav a[aria-current=page]", "一覧"
+  end
+
+  test "種類・規格・期間で絞り込め、組み合わせられる" do
+    mix = create_record(recorded_on: Date.current - 10)
+    lettuce = create_record(recorded_on: Date.current - 5, product_type: "lettuce")
+    large = create_record(size: "g500")
+    sign_in_as(@user)
+
+    {
+      { product_type: "lettuce" } => [ lettuce ],
+      { size: "g500" } => [ large ],
+      { from: Date.current - 5 } => [ large, lettuce ],
+      { to: Date.current - 5 } => [ lettuce, mix ],
+      { from: Date.current - 10, to: Date.current - 1, product_type: "mix", size: "g250" } => [ mix ]
+    }.each do |conditions, expected|
+      get production_records_path, params: conditions
+
+      assert_equal expected.map(&:id), listed_ids, conditions.inspect
+    end
+  end
+
+  test "選んだ条件を入力欄に残す" do
+    sign_in_as(@user)
+    get production_records_path, params: { product_type: "mix", size: "g500", from: "2026-12-01" }
+
+    assert_select "select[name=product_type] option[selected][value=mix]"
+    assert_select "select[name=size] option[selected][value=g500]"
+    assert_select "input[name=from][value=?]", "2026-12-01"
+    assert_select "[data-date-field-target=text]", "2026/12/01"
+  end
+
+  test "選択肢にない値や壊れた日付は、条件にしない" do
+    record = create_record
+    sign_in_as(@user)
+
+    [
+      { product_type: "x", size: "x", from: "abc", to: "2026-02-30" },
+      { product_type: [ "mix" ], from: { a: "1" } }
+    ].each do |conditions|
+      get production_records_path, params: conditions
+
+      assert_response :success
+      assert_equal [ record.id ], listed_ids, conditions.inspect
+    end
+  end
+
+  test "条件に合う記録がないことを表示する" do
+    sign_in_as(@user)
+    get production_records_path
+
+    assert_select "turbo-frame#records", /記録がありません/
+  end
+
+  test "新しい50件まで表示し、超えたら全件数を表示する" do
+    records = Array.new(50) { create_record }
+    sign_in_as(@user)
+    get production_records_path
+
+    assert_select "#limit-note", 0
+
+    oldest = create_record(recorded_on: Date.current - 1)
+    get production_records_path
+
+    assert_equal records.map(&:id).reverse, listed_ids
+    assert_not_includes listed_ids, oldest.id
+    assert_select "#limit-note", "新しい50件を表示中（全51件）"
+  end
+
+  test "今年でない記録は、年も表示する" do
+    record = create_record(recorded_on: Date.new(Date.current.year - 1, 12, 11))
+    sign_in_as(@user)
+    get production_records_path
+
+    assert_select "#production_record_#{record.id}", /#{Date.current.year - 1}\/12\/11/
   end
 end

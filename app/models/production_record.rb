@@ -28,6 +28,25 @@ class ProductionRecord < ApplicationRecord
     if: :fraction?
   validate :recorded_on_must_not_be_future
 
+  # 新しい日付順。同じ日は、後で登録したものを上にする
+  scope :newest_first, -> { order(recorded_on: :desc, id: :desc) }
+
+  # 一覧の絞り込み。空や、選択肢にない値は、条件にしない
+  def self.filtered(product_type: nil, size: nil, from: nil, to: nil)
+    records = all
+    records = records.where(product_type: product_type) if PRODUCT_TYPES.key?(product_type)
+    records = records.where(size: size) if SIZES.key?(size)
+    records = records.where(recorded_on: from..to) if from || to
+    records
+  end
+
+  # 画面から送られた「2026-12-14」の形の文字を日付にする。壊れた値は nil
+  def self.parse_date(value)
+    Date.iso8601(value) if value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+  rescue Date::Error
+    nil
+  end
+
   def fraction?
     size == "fraction"
   end
