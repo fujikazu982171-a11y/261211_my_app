@@ -47,4 +47,8 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
+
+  # テストデータの外部キー確認には DB の管理者権限が必要なため、止める
+  # （開発用の DB 利用者には管理者権限を付けていない）
+  config.active_record.verify_foreign_keys_for_fixtures = false
 end
