@@ -43,6 +43,7 @@ flowchart LR
 | グラフ | Chartkick 5.3 + Chart.js、集計は groupdate 6.8 | 少ないコードで、日別・月別の集計とグラフが作れる |
 | データベース | PostgreSQL | Neon と Railway のどちらでも同じ種類を使える |
 | ログイン | Rails 標準の認証ジェネレーター | 要件で決定済み。メール再設定の部分は削除する |
+| 日本語の表示 | rails-i18n | Rails が出すエラーや日付の表示を日本語にできる |
 | テスト | Minitest | Rails の標準で、追加の部品が要らない |
 | 開発環境 | WSL の Ubuntu | 公開先と同じ Linux で開発できる |
 
