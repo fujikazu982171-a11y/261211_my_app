@@ -41,5 +41,8 @@
 - 開発ルールはStudyのCLAUDE.mdを引き継ぐ（Issue、ブランチ、PR）。
 
 ## 6. 未決事項
-- DB（Render無料のPostgresは30日で期限が切れるため、移行のタイミングを含めて技術選定で決める）
-- グラフの表示方法（使うライブラリ）
+未決事項はありません。
+
+DB とグラフのライブラリは、[技術選定](tech-selection.md)で決めました。
+- DB：PostgreSQL。開発中・課題提出時は Neon、Bさんが実際に使う直前に Railway へ移す
+- グラフ：Chartkick と Chart.js
