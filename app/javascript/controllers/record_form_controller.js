@@ -2,10 +2,19 @@ import { Controller } from "@hotwired/stimulus"
 
 // 登録画面の動き。ここで出す合計は確認用で、保存する値はサーバーで計算する
 export default class extends Controller {
-  static targets = ["size", "quantityBox", "gramsBox", "quantity", "grams", "total"]
+  static targets = ["date", "dateText", "size", "quantityBox", "gramsBox", "quantity", "grams", "total"]
 
   connect() {
     this.update()
+  }
+
+  // PC のブラウザは、欄を押しただけではカレンダーが開かないので開く
+  openPicker() {
+    try {
+      this.dateTarget.showPicker()
+    } catch {
+      // 対応していないブラウザでは、標準の動きにまかせる
+    }
   }
 
   // 「−」「＋」ボタン。個数は 1〜999 の範囲にする
@@ -16,6 +25,8 @@ export default class extends Controller {
   }
 
   update() {
+    this.dateTextTarget.textContent = this.dateTarget.value.replaceAll("-", "/") || "日付を選んでください"
+
     const size = this.sizeTargets.find((radio) => radio.checked)
     const fraction = size?.value === "fraction"
 

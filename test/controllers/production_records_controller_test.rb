@@ -22,6 +22,7 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "登録"
     assert_select "input[type=date][value=?]", Date.current.to_s
+    assert_select "[data-record-form-target=dateText]", Date.current.strftime("%Y/%m/%d")
     assert_select "input[type=radio]", 6
     assert_select "input[type=radio][checked]", 0
   end

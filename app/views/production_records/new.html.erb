@@ -29,7 +29,13 @@
 
     <div>
       <%= form.label :recorded_on, "日付", class: label_class %>
-      <%= form.date_field :recorded_on, max: Date.current, class: "#{field_class} h-12 text-base" %>
+      <%# 標準の日付欄は、並び順が端末の言語設定で変わる。年/月/日の文字を見せて、透明な日付欄を上に重ねる %>
+      <div class="<%= field_class %> relative flex h-12 items-center justify-between text-base has-focus-visible:ring-4 has-focus-visible:ring-green-300">
+        <span data-record-form-target="dateText" aria-hidden="true"><%= @record.recorded_on&.strftime("%Y/%m/%d") || "日付を選んでください" %></span>
+        <span aria-hidden="true">📅</span>
+        <%= form.date_field :recorded_on, max: Date.current, class: "absolute inset-0 h-full w-full cursor-pointer opacity-0",
+              data: { record_form_target: "date", action: "click->record-form#openPicker" } %>
+      </div>
     </div>
 
     <fieldset>
