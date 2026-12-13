@@ -1,0 +1,9 @@
+ja:
+  activerecord:
+    attributes:
+      production_record:
+        recorded_on: 日付
+        product_type: 種類
+        size: 規格
+        quantity: 個数
+        grams: グラム数

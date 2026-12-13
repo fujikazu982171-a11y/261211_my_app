@@ -1,0 +1,88 @@
+<% label_class = "mb-1 block text-sm font-bold text-stone-600" %>
+<% field_class = "w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3" %>
+<%# ラジオボタンは見えなくして、外側の label をボタンの見た目にする %>
+<% choice_class = "flex h-14 cursor-pointer items-center justify-center rounded-xl border-2 border-stone-300 bg-white font-bold text-stone-700 has-checked:border-green-700 has-checked:bg-green-700 has-checked:text-white has-focus-visible:ring-4 has-focus-visible:ring-green-300" %>
+<% step_class = "h-14 w-14 shrink-0 cursor-pointer rounded-xl border-2 border-stone-300 bg-white text-2xl font-bold text-stone-700" %>
+
+<div class="space-y-4">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-bold">登録</h1>
+    <div class="flex items-center gap-3 text-sm">
+      <span class="text-stone-600"><%= Current.user.name %></span>
+      <%= button_to "ログアウト", session_path, method: :delete, class: "h-11 cursor-pointer rounded-lg border border-stone-300 bg-white px-3 font-bold" %>
+    </div>
+  </div>
+
+  <% if notice %>
+    <p id="notice" role="status" class="rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800"><%= notice %></p>
+  <% end %>
+
+  <%= form_with model: @record, class: "space-y-4 rounded-2xl border border-stone-200 bg-white p-4",
+        data: { controller: "record-form", action: "input->record-form#update" }, novalidate: true do |form| %>
+    <% if @record.errors.any? %>
+      <ul id="errors" role="alert" class="list-inside list-disc rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700">
+        <% @record.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <div>
+      <%= form.label :recorded_on, "日付", class: label_class %>
+      <%# 標準の日付欄は、並び順が端末の言語設定で変わる。年/月/日の文字を見せて、透明な日付欄を上に重ねる %>
+      <div class="<%= field_class %> relative flex h-12 items-center justify-between text-base has-focus-visible:ring-4 has-focus-visible:ring-green-300">
+        <span data-record-form-target="dateText" aria-hidden="true"><%= @record.recorded_on&.strftime("%Y/%m/%d") || "日付を選んでください" %></span>
+        <span aria-hidden="true">📅</span>
+        <%= form.date_field :recorded_on, max: Date.current, class: "absolute inset-0 h-full w-full cursor-pointer opacity-0",
+              data: { record_form_target: "date", action: "click->record-form#openPicker" } %>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="<%= label_class %>">種類</legend>
+      <div class="grid grid-cols-2 gap-2">
+        <% ProductionRecord::PRODUCT_TYPES.each do |value, name| %>
+          <label class="<%= choice_class %>">
+            <%= form.radio_button :product_type, value, class: "sr-only" %>
+            <%= name %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend class="<%= label_class %>">規格</legend>
+      <div class="grid grid-cols-2 gap-2">
+        <% ProductionRecord::SIZES.each do |value, size| %>
+          <label class="<%= choice_class %>">
+            <%= form.radio_button :size, value, class: "sr-only", data: { record_form_target: "size", grams: size[:grams] } %>
+            <%= size[:option] || size[:label] %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+
+    <div data-record-form-target="quantityBox" <%= "hidden" if @record.fraction? %>>
+      <%= form.label :quantity, "個数", class: label_class %>
+      <div class="flex gap-2">
+        <button type="button" class="<%= step_class %>" aria-label="1つ減らす" data-action="record-form#step" data-record-form-step-param="-1">−</button>
+        <%= form.text_field :quantity, value: @record.quantity_before_type_cast, inputmode: "numeric", autocomplete: "off",
+              class: "#{field_class} h-14 text-center text-2xl font-bold", data: { record_form_target: "quantity" } %>
+        <button type="button" class="<%= step_class %>" aria-label="1つ増やす" data-action="record-form#step" data-record-form-step-param="1">＋</button>
+      </div>
+    </div>
+
+    <div data-record-form-target="gramsBox" <%= "hidden" unless @record.fraction? %>>
+      <%= form.label :grams, "グラム数", class: label_class %>
+      <%= form.text_field :grams, value: (@record.grams_before_type_cast if @record.fraction?), inputmode: "numeric", autocomplete: "off",
+            class: "#{field_class} h-14 text-center text-2xl font-bold", data: { record_form_target: "grams" } %>
+    </div>
+
+    <p class="flex items-baseline justify-between rounded-xl bg-stone-100 px-4 py-3">
+      <span class="text-sm font-bold text-stone-600">合計</span>
+      <span class="text-2xl font-bold"><span data-record-form-target="total">0</span> g</span>
+    </p>
+
+    <%= form.submit "登録する", class: "h-14 w-full cursor-pointer rounded-xl bg-green-700 text-lg font-bold text-white active:bg-green-800" %>
+  <% end %>
+</div>
