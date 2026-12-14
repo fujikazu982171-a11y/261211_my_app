@@ -40,6 +40,21 @@ class ProductionRecord < ApplicationRecord
     records
   end
 
+  # 期間内のグラム数を、日（または月）ごと・種類ごとに足して、新しい順に返す
+  # 例：{ 12月11日 => { "mix" => 1000, "lettuce" => 500 } }
+  def self.totals(range, by:)
+    # 足し算はデータベースに任せる（1日・1種類につき1行になる）
+    daily = where(recorded_on: range).group(:recorded_on, :product_type).sum(:grams)
+
+    rows = daily.each_with_object({}) do |((date, product_type), grams), result|
+      key = by == "month" ? date.beginning_of_month : date
+      # Hash.new(0) は、記録がない種類を 0 にする
+      (result[key] ||= Hash.new(0))[product_type] += grams
+    end
+
+    rows.sort.reverse.to_h
+  end
+
   # 画面から送られた「2026-12-14」の形の文字を日付にする。壊れた値は nil
   def self.parse_date(value)
     Date.iso8601(value) if value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)

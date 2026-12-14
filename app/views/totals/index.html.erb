@@ -1,0 +1,50 @@
+<% seg_class = "flex h-11 flex-1 items-center justify-center rounded-lg font-bold text-stone-600 aria-[current=true]:bg-white aria-[current=true]:text-green-800 aria-[current=true]:shadow" %>
+<% day = @unit == "day" %>
+<% period_format = day ? "%Y年%-m月" : "%Y年" %>
+
+<div class="space-y-4">
+  <%= render "shared/header", title: "合計" %>
+
+  <div class="space-y-3">
+    <div class="flex gap-1 rounded-xl bg-stone-200 p-1">
+      <%= link_to "日別", totals_path, class: seg_class, aria: { current: day.to_s } %>
+      <%= link_to "月別", totals_path(unit: "month"), class: seg_class, aria: { current: (!day).to_s } %>
+    </div>
+
+    <%= form_with url: totals_path, method: :get, data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_action: "replace" } do %>
+      <%= hidden_field_tag :unit, @unit %>
+      <%= select_tag :period,
+            options_for_select(@periods.map { |period| [ period.strftime(period_format), period.iso8601 ] }, @period.iso8601),
+            aria: { label: "表示する期間" },
+            class: "h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-base" %>
+    <% end %>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+    <table class="w-full text-right tabular-nums">
+      <thead class="bg-stone-50 text-sm text-stone-600">
+        <tr>
+          <th scope="col" class="px-3 py-2 text-left"><%= day ? "日付" : "月" %></th>
+          <th scope="col" class="px-2">ミックス</th>
+          <th scope="col" class="px-2">レタス</th>
+          <th scope="col" class="px-3">全体</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-stone-200">
+        <% @totals.each do |date, grams| %>
+          <tr>
+            <th scope="row" class="px-3 py-3 text-left font-normal"><%= day ? "#{date.month}/#{date.day}" : "#{date.month}月" %></th>
+            <td class="px-2"><%= number_with_delimiter(grams["mix"]) %></td>
+            <td class="px-2"><%= number_with_delimiter(grams["lettuce"]) %></td>
+            <td class="px-3 font-bold"><%= number_with_delimiter(grams.values.sum) %></td>
+          </tr>
+        <% end %>
+
+        <% if @totals.empty? %>
+          <tr><td colspan="4" class="px-3 py-8 text-center text-stone-500">記録がありません</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="border-t border-stone-200 px-3 py-2 text-right text-xs text-stone-500">単位：g</p>
+  </div>
+</div>
