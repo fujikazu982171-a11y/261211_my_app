@@ -18,6 +18,10 @@
 | 合計 | 日別・月別のグラム数を、種類ごとと全体で見る |
 | グラフ | 日別・月別の推移と、種類別の割合を見る |
 
+### 動作の様子
+
+https://github.com/user-attachments/assets/4efb022b-d4d8-44a2-b097-24f670f1e277
+
 ## 起動方法
 
 WSL の Ubuntu で開発します。Ruby の版は `.ruby-version`、使う部品は `Gemfile` で決めています。
