@@ -155,6 +155,83 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#limit-note", "新しい50件を表示中（全51件）"
   end
 
+  test "未ログインでは編集・保存・削除できない" do
+    record = create_record
+
+    get edit_production_record_path(record)
+    assert_redirected_to new_session_path
+
+    patch production_record_path(record), params: record_params(quantity: "9")
+    assert_redirected_to new_session_path
+    assert_equal 4, record.reload.quantity
+
+    assert_no_difference "ProductionRecord.count" do
+      delete production_record_path(record)
+    end
+    assert_redirected_to new_session_path
+  end
+
+  test "一覧の行は編集画面へのリンクになっている" do
+    record = create_record
+    sign_in_as(@user)
+    get production_records_path
+
+    assert_select "#production_record_#{record.id} a[href=?][data-turbo-frame=_top]", edit_production_record_path(record)
+  end
+
+  test "編集画面には今の内容が入っている" do
+    record = create_record(recorded_on: Date.current - 1, product_type: "lettuce", size: "fraction", quantity: nil, grams: "130")
+    sign_in_as(@user)
+    get edit_production_record_path(record)
+
+    assert_response :success
+    assert_select "h1", "編集"
+    assert_select "input[type=date][value=?]", (Date.current - 1).to_s
+    assert_select "input[value=lettuce][checked]"
+    assert_select "input[value=fraction][checked]"
+    assert_select "#production_record_grams[value=?]", "130"
+    assert_select "input[type=submit][value=?]", "保存する"
+    assert_select "dialog form[action=?] input[name=_method][value=delete]", production_record_path(record)
+    assert_select "nav a[aria-current=page]", "一覧"
+  end
+
+  test "保存するとグラム数を計算し直し、登録した人は変わらない" do
+    record = create_record
+    sign_in_as(users(:two))
+    patch production_record_path(record), params: record_params(size: "g500", quantity: "3", user_id: users(:two).id)
+
+    assert_redirected_to production_records_path
+    assert_equal [ 3, 1500, @user ], record.reload.values_at(:quantity, :grams).push(record.user)
+    follow_redirect!
+    assert_select "#notice", /ミックス 500g × 3個（1,500g）に保存しました/
+  end
+
+  test "誤りがあると保存せず、入力した内容を残す" do
+    record = create_record
+    sign_in_as(@user)
+    patch production_record_path(record), params: record_params(quantity: "0")
+
+    assert_response :unprocessable_entity
+    assert_select "h1", "編集"
+    assert_select "#errors li", "個数は1〜999の整数で入力してください"
+    assert_select "#production_record_quantity[value=?]", "0"
+    assert_equal 4, record.reload.quantity
+  end
+
+  test "削除すると一覧から消える" do
+    record = create_record
+    sign_in_as(users(:two))
+
+    assert_difference "ProductionRecord.count", -1 do
+      delete production_record_path(record)
+    end
+
+    assert_redirected_to production_records_path
+    follow_redirect!
+    assert_select "#notice", "削除しました"
+    assert_empty listed_ids
+  end
+
   test "今年でない記録は、年も表示する" do
     record = create_record(recorded_on: Date.new(Date.current.year - 1, 12, 11))
     sign_in_as(@user)

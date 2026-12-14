@@ -1,0 +1,25 @@
+<% secondary_class = "flex h-14 w-full cursor-pointer items-center justify-center rounded-xl border-2 border-stone-300 bg-white text-lg font-bold text-stone-700" %>
+<% danger_class = "h-14 w-full cursor-pointer rounded-xl border-2 border-red-600 bg-white text-lg font-bold text-red-700" %>
+
+<div class="space-y-4">
+  <%= render "shared/header", title: "編集" %>
+
+  <%= render "form", record: @record, submit_label: "保存する" %>
+
+  <%# 「削除する」では消さずに確認を開く。実際に消すのは確認の「はい」 %>
+  <%# 戻る操作で開いたままの画面が出ないように、画面を控える前に閉じる %>
+  <div class="space-y-2" data-controller="confirm-dialog" data-action="turbo:before-cache@document->confirm-dialog#close">
+    <button type="button" class="<%= danger_class %>" data-action="confirm-dialog#open">削除する</button>
+    <%= link_to "一覧に戻る", production_records_path, class: secondary_class %>
+
+    <dialog class="m-auto w-72 rounded-2xl p-5 backdrop:bg-black/40" aria-labelledby="confirm-title" data-confirm-dialog-target="dialog">
+      <p id="confirm-title" class="mb-4 text-center text-lg font-bold">削除しますか？</p>
+      <div class="grid grid-cols-2 gap-2">
+        <form method="dialog">
+          <button class="<%= secondary_class %>">いいえ</button>
+        </form>
+        <%= button_to "はい", production_record_path(@record), method: :delete, class: danger_class %>
+      </div>
+    </dialog>
+  </div>
+</div>

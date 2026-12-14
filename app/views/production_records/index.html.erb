@@ -4,6 +4,10 @@
 <div class="space-y-4">
   <%= render "shared/header", title: "一覧" %>
 
+  <% if notice %>
+    <p id="notice" role="status" class="rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800"><%= notice %></p>
+  <% end %>
+
   <%# 入力欄は残したまま、下の結果（turbo-frame）だけを差し替える。条件は URL にも残る %>
   <%= form_with url: production_records_path, method: :get, class: "space-y-3 rounded-2xl border border-stone-200 bg-white p-4",
         data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_frame: "records", turbo_action: "replace" } do |form| %>
@@ -39,16 +43,22 @@
   <turbo-frame id="records" class="block">
     <ul class="divide-y divide-stone-200 overflow-hidden rounded-2xl border border-stone-200 bg-white">
       <% @records.each do |record| %>
-        <li id="<%= dom_id(record) %>" class="px-4 py-3">
-          <p class="font-bold">
-            <%= list_date(record.recorded_on) %>
-            <span class="ml-2"><%= ProductionRecord::PRODUCT_TYPES[record.product_type] %></span>
-          </p>
-          <p class="flex items-baseline gap-3 text-sm text-stone-600 tabular-nums">
-            <span class="w-28 shrink-0"><%= record.fraction? ? "端数" : "#{ProductionRecord::SIZES[record.size][:label]} × #{record.quantity}" %></span>
-            <span class="w-20 shrink-0 text-right text-base font-bold text-stone-900"><%= number_with_delimiter(record.grams) %>g</span>
-            <span class="ml-auto min-w-0 truncate"><%= record.user.name %></span>
-          </p>
+        <li id="<%= dom_id(record) %>">
+          <%# _top を付けないと、編集画面が turbo-frame の中に読み込まれようとする %>
+          <%= link_to edit_production_record_path(record), class: "flex items-center gap-2 px-4 py-3 active:bg-stone-100", data: { turbo_frame: "_top" } do %>
+            <div class="min-w-0 flex-1">
+              <p class="font-bold">
+                <%= list_date(record.recorded_on) %>
+                <span class="ml-2"><%= ProductionRecord::PRODUCT_TYPES[record.product_type] %></span>
+              </p>
+              <p class="flex items-baseline gap-3 text-sm text-stone-600 tabular-nums">
+                <span class="w-28 shrink-0"><%= record.fraction? ? "端数" : "#{ProductionRecord::SIZES[record.size][:label]} × #{record.quantity}" %></span>
+                <span class="w-20 shrink-0 text-right text-base font-bold text-stone-900"><%= number_with_delimiter(record.grams) %>g</span>
+                <span class="ml-auto min-w-0 truncate"><%= record.user.name %></span>
+              </p>
+            </div>
+            <span aria-hidden="true" class="text-xl text-stone-400">›</span>
+          <% end %>
         </li>
       <% end %>
 
