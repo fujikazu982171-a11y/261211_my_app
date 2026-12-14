@@ -25,8 +25,10 @@
   </head>
 
   <body class="min-h-screen bg-stone-100 text-stone-900">
-    <main class="mx-auto max-w-2xl px-4 py-4">
+    <%# ログイン中は下に切り替えボタンが固定されるので、その分の余白を足す %>
+    <main class="mx-auto max-w-2xl px-4 py-4 <%= "pb-28" if authenticated? %>">
       <%= yield %>
     </main>
+    <%= render "shared/tabs" if authenticated? %>
   </body>
 </html>

@@ -1,0 +1,9 @@
+<%# 標準の日付欄は、並び順が端末の言語設定で変わる。年/月/日の文字を見せて、透明な日付欄を上に重ねる %>
+<div class="relative flex h-12 w-full min-w-0 items-center justify-between rounded-xl border border-stone-300 bg-white px-3 text-base has-focus-visible:ring-4 has-focus-visible:ring-green-300"
+     data-controller="date-field" data-date-field-placeholder-value="<%= placeholder %>">
+  <span data-date-field-target="text" aria-hidden="true"><%= value&.strftime("%Y/%m/%d") || placeholder %></span>
+  <span aria-hidden="true" class="max-[359px]:hidden">📅</span>
+  <%= form.date_field attribute, value: value, max: max, aria: { label: label },
+        class: "absolute inset-0 h-full w-full cursor-pointer opacity-0",
+        data: { date_field_target: "input", action: "click->date-field#openPicker input->date-field#show change->date-field#show" } %>
+</div>

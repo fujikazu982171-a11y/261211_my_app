@@ -5,13 +5,7 @@
 <% step_class = "h-14 w-14 shrink-0 cursor-pointer rounded-xl border-2 border-stone-300 bg-white text-2xl font-bold text-stone-700" %>
 
 <div class="space-y-4">
-  <div class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">登録</h1>
-    <div class="flex items-center gap-3 text-sm">
-      <span class="text-stone-600"><%= Current.user.name %></span>
-      <%= button_to "ログアウト", session_path, method: :delete, class: "h-11 cursor-pointer rounded-lg border border-stone-300 bg-white px-3 font-bold" %>
-    </div>
-  </div>
+  <%= render "shared/header", title: "登録" %>
 
   <% if notice %>
     <p id="notice" role="status" class="rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-bold text-green-800"><%= notice %></p>
@@ -29,13 +23,8 @@
 
     <div>
       <%= form.label :recorded_on, "日付", class: label_class %>
-      <%# 標準の日付欄は、並び順が端末の言語設定で変わる。年/月/日の文字を見せて、透明な日付欄を上に重ねる %>
-      <div class="<%= field_class %> relative flex h-12 items-center justify-between text-base has-focus-visible:ring-4 has-focus-visible:ring-green-300">
-        <span data-record-form-target="dateText" aria-hidden="true"><%= @record.recorded_on&.strftime("%Y/%m/%d") || "日付を選んでください" %></span>
-        <span aria-hidden="true">📅</span>
-        <%= form.date_field :recorded_on, max: Date.current, class: "absolute inset-0 h-full w-full cursor-pointer opacity-0",
-              data: { record_form_target: "date", action: "click->record-form#openPicker" } %>
-      </div>
+      <%= render "shared/date_field", form: form, attribute: :recorded_on, value: @record.recorded_on,
+            label: "日付", placeholder: "日付を選んでください", max: Date.current %>
     </div>
 
     <fieldset>

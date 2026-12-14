@@ -1,6 +1,6 @@
 Rails.application.routes.draw do
   resource :session
-  resources :production_records, only: %i[new create]
+  resources :production_records, only: %i[index new create]
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
