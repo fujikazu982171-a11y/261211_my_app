@@ -28,6 +28,26 @@ class ProductionRecordsController < ApplicationController
     end
   end
 
+  # 記録は 2人とも編集・削除できるので、自分の記録には絞らない
+  def edit
+    @record = ProductionRecord.find(params[:id])
+  end
+
+  def update
+    @record = ProductionRecord.find(params[:id])
+
+    if @record.update(record_params)
+      redirect_to production_records_path, notice: "#{@record.summary}に保存しました", status: :see_other
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    ProductionRecord.find(params[:id]).destroy!
+    redirect_to production_records_path, notice: "削除しました", status: :see_other
+  end
+
   private
     def record_params
       params.expect(production_record: %i[recorded_on product_type size quantity grams])
