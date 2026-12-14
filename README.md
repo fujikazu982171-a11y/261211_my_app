@@ -6,6 +6,10 @@
 要件にある機能はすべて作り、Render で公開しています：https://lettuce-log.onrender.com
 （15分使わないと止まるため、久しぶりに開くと表示まで1分ほどかかります）
 
+## 背景
+
+これまでは、出荷量をエクセルに手入力していました。この作業を簡単にして効率化したいと考えました。また、生産量がグラフになり、目で見てわかりやすくなるとよいと思い、このアプリを作りました。
+
 ## できること
 
 2人で使うアプリで、ログインした人だけが見られます。iPhone で入力しやすい画面にしています。
@@ -21,6 +25,29 @@
 ### 動作の様子
 
 https://github.com/user-attachments/assets/4efb022b-d4d8-44a2-b097-24f670f1e277
+
+## 技術スタック
+
+| 分類 | 使っているもの | バージョン |
+|---|---|---|
+| 言語 | Ruby | 4.0.10 |
+| フレームワーク | Ruby on Rails | 8.1.4.1 |
+| 画面の動き | Turbo（turbo-rails） | 8.0.23（2.0.23） |
+| 画面の動き | Stimulus（stimulus-rails） | 3.2.2（1.3.4） |
+| JavaScript の読み込み | importmap-rails | 2.2.3 |
+| 見た目 | Tailwind CSS（tailwindcss-rails） | 4.3.5（4.7.0） |
+| グラフ | Chart.js | 4.6.2 |
+| グラフ | Chartkick（gem / JavaScript） | 5.3.1 / 5.0.1 |
+| データベース | PostgreSQL（開発環境） | 18.7 |
+| ログイン | Rails 標準の認証機能、bcrypt | bcrypt 3.1.22 |
+| 日本語の表示 | rails-i18n | 8.1.2 |
+| Web サーバー | Puma | 8.2.0 |
+| テスト | Minitest | 6.1.0 |
+| 書き方の確認 | RuboCop | 1.93.0 |
+| 安全性の確認 | Brakeman | 8.1.1 |
+| 公開先 | Render（アプリ）、Neon（データベース） | － |
+
+バージョンは2026年12月14日の時点のものです。gem のバージョンは [Gemfile.lock](Gemfile.lock) で確認できます。選んだ理由は[技術選定](docs/tech-selection.md)にまとめています。
 
 ## 起動方法
 
