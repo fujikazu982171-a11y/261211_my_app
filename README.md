@@ -3,7 +3,8 @@
 水耕栽培レタスの出荷量を記録し、表・グラフ・合計グラム数で確認するアプリです。
 iPhone で入力しやすい画面にします。スクール初級編の最終課題として作っています。
 
-現在はログイン、生産量の登録・編集・削除、一覧（絞り込み）、合計、グラフまで作った段階です。
+要件にある機能はすべて作り、Render で公開しています：https://lettuce-log.onrender.com
+（15分使わないと止まるため、久しぶりに開くと表示まで1分ほどかかります）
 
 ## 起動方法
 
@@ -52,6 +53,50 @@ USER_B_PASSWORD='ここにパスワード'
 | `bin/rails test` | テスト |
 | `bin/rubocop` | 書き方の確認 |
 | `bin/brakeman` | 安全性の確認 |
+
+## 公開の手順
+
+アプリは Render、データベースは Neon に置きます（どちらも無料プラン、地域は Singapore）。
+
+### 最初の1回だけ
+
+1. Neon でプロジェクトを作り、**Connect** を押す。**Connection pooling** をオフにして、接続先をコピーする
+   - オフにするのは、データベースの表を更新する処理が、直接の接続を必要とするため
+2. Render で **New** → **Web Service** を選び、このリポジトリを選んで、次のように設定する
+
+| 項目 | 値 |
+|---|---|
+| Language | `Ruby` |
+| Branch | `main` |
+| Region | `Singapore` |
+| Build Command | `bin/render-build.sh` |
+| Start Command | `bin/rails server` |
+| プラン | `Free` |
+
+3. Render の環境変数（サーバー側だけに置く設定値）を設定する。値は GitHub に載せない
+
+| 名前 | 値 |
+|---|---|
+| `DATABASE_URL` | Neon の接続先。`postgresql://` から始め、前後に `psql` や `'` を付けない |
+| `RAILS_MASTER_KEY` | `config/master.key` の中身 |
+| `USER_A_NAME` / `USER_A_EMAIL` / `USER_A_PASSWORD` | Aさんのアカウント |
+| `USER_B_NAME` / `USER_B_EMAIL` / `USER_B_PASSWORD` | Bさんのアカウント |
+
+4. **Deploy web service** を押す
+
+### 2回目から
+
+`main` に変更が入ると、Render が自動で公開し直します。
+そのとき [bin/render-build.sh](bin/render-build.sh) が、データベースの更新と seed も実行します。記録は Neon にあるので消えません。
+
+### 公開先のパスワードを変える
+
+Render の **Environment** で `USER_A_PASSWORD` か `USER_B_PASSWORD` を変え、公開し直します。その人はログインし直しになります。
+
+### 公開に失敗したとき
+
+Render のログで、`aborted!` のすぐ下の行を見ます。
+`bad URI` とある場合は、`DATABASE_URL` の形が間違っています。この行にはパスワードが表示されるので、人に見せないでください。
 
 ## 資料
 
