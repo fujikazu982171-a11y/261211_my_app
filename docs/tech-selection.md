@@ -40,7 +40,7 @@ flowchart LR
 | フレームワーク | Rails 8.1（8.1.4.1 以上） | 要件の Rails 8 の最新版。8.1.4.1 は安全性の修正版 |
 | 画面 | Rails の画面 + Hotwire（画面の一部だけを更新する仕組み）+ importmap（JavaScript を読み込む仕組み） | Rails の標準。JavaScript を組み立てる別の作業が要らない |
 | 見た目 | Tailwind CSS（tailwindcss-rails） | iPhone と PC の両方に合わせた画面を作りやすい |
-| グラフ | Chartkick 5.3 + Chart.js、集計は groupdate 6.8 | 少ないコードで、日別・月別の集計とグラフが作れる |
+| グラフ | Chartkick 5.3 + Chart.js | 少ないコードでグラフが作れる。集計は合計の画面と同じ処理を使う（日付だけを保存していて時刻の区切りを考えなくてよいため、groupdate は入れない） |
 | データベース | PostgreSQL | Neon と Railway のどちらでも同じ種類を使える |
 | ログイン | Rails 標準の認証ジェネレーター | 要件で決定済み。メール再設定の部分は削除する |
 | 日本語の表示 | rails-i18n | Rails が出すエラーや日付の表示を日本語にできる |
