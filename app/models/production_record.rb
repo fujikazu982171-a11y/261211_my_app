@@ -71,10 +71,14 @@ class ProductionRecord < ApplicationRecord
     SIZES.key?(size) && !fraction?
   end
 
+  # 例：250g × 4個（1,000g）
+  def detail
+    total = "#{ActiveSupport::NumberHelper.number_to_delimited(grams)}g"
+    fraction? ? "端数 #{total}" : "#{SIZES[size][:label]} × #{quantity}個（#{total}）"
+  end
+
   # 例：12/11 ミックス 250g × 4個（1,000g）
   def summary
-    total = "#{ActiveSupport::NumberHelper.number_to_delimited(grams)}g"
-    detail = fraction? ? "端数 #{total}" : "#{SIZES[size][:label]} × #{quantity}個（#{total}）"
     "#{recorded_on.month}/#{recorded_on.day} #{PRODUCT_TYPES[product_type]} #{detail}"
   end
 

@@ -1,0 +1,65 @@
+<%# 登録画面の入力欄。日付と種類は共通で、規格ごとに個数を入れて、まとめて登録する %>
+<% label_class = "mb-1 block text-sm font-bold text-stone-600" %>
+<% field_class = "w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 h-14 text-center text-2xl font-bold" %>
+<%# ラジオボタンは見えなくして、外側の label をボタンの見た目にする %>
+<% choice_class = "flex h-14 cursor-pointer items-center justify-center rounded-xl border-2 border-stone-300 bg-white font-bold text-stone-700 has-checked:border-green-700 has-checked:bg-green-700 has-checked:text-white has-focus-visible:ring-4 has-focus-visible:ring-green-300" %>
+<% step_class = "h-14 w-14 shrink-0 cursor-pointer rounded-xl border-2 border-stone-300 bg-white text-2xl font-bold text-stone-700" %>
+
+<%= form_with model: batch, url: production_records_path, class: "space-y-4 rounded-2xl border border-stone-200 bg-white p-4",
+      data: { controller: "batch-form", action: "input->batch-form#update" }, novalidate: true do |form| %>
+  <% if batch.errors.any? %>
+    <ul id="errors" role="alert" class="list-inside list-disc rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-700">
+      <% batch.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <div>
+    <%= form.label :recorded_on, "日付", class: label_class %>
+    <%= render "shared/date_field", form: form, attribute: :recorded_on, value: batch.recorded_on,
+          label: "日付", placeholder: "日付を選んでください", max: Date.current %>
+  </div>
+
+  <fieldset>
+    <legend class="<%= label_class %>">種類</legend>
+    <div class="grid grid-cols-2 gap-2">
+      <% ProductionRecord::PRODUCT_TYPES.each do |value, name| %>
+        <label class="<%= choice_class %>">
+          <%= form.radio_button :product_type, value, class: "sr-only" %>
+          <%= name %>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <fieldset class="space-y-3">
+    <legend class="<%= label_class %>">規格ごとの個数（入れた規格だけ登録します）</legend>
+    <% ProductionRecord::SIZES.each do |value, size| %>
+      <div data-row>
+        <label for="entry_<%= value %>" class="mb-1 block text-sm font-bold text-stone-700">
+          <%= size[:grams] ? (size[:option] || size[:label]) : "端数（グラム数を入力）" %>
+        </label>
+        <div class="flex items-center gap-2">
+          <% if size[:grams] %>
+            <button type="button" class="<%= step_class %>" aria-label="<%= size[:label] %>を1つ減らす" data-action="batch-form#step" data-batch-form-step-param="-1">−</button>
+            <%= text_field_tag "record_batch[entries][#{value}]", batch.entry(value), id: "entry_#{value}", inputmode: "numeric", autocomplete: "off",
+                  placeholder: "0", class: field_class, data: { batch_form_target: "amount", unit: size[:grams] } %>
+            <button type="button" class="<%= step_class %>" aria-label="<%= size[:label] %>を1つ増やす" data-action="batch-form#step" data-batch-form-step-param="1">＋</button>
+          <% else %>
+            <%= text_field_tag "record_batch[entries][#{value}]", batch.entry(value), id: "entry_#{value}", inputmode: "numeric", autocomplete: "off",
+                  placeholder: "0", class: field_class, data: { batch_form_target: "amount", unit: 1 } %>
+            <span class="shrink-0 text-lg font-bold text-stone-600">g</span>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </fieldset>
+
+  <p class="flex items-baseline justify-between rounded-xl bg-stone-100 px-4 py-3">
+    <span class="text-sm font-bold text-stone-600">合計</span>
+    <span class="text-2xl font-bold"><span data-batch-form-target="total">0</span> g</span>
+  </p>
+
+  <%= form.submit "登録する", class: "h-14 w-full cursor-pointer rounded-xl bg-green-700 text-lg font-bold text-white active:bg-green-800" %>
+<% end %>

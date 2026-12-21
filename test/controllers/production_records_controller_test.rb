@@ -7,15 +7,20 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     { production_record: { recorded_on: Date.current, product_type: "mix", size: "g250", quantity: "4" }.merge(attributes) }
   end
 
+  # 登録画面から送られる形。entries は規格ごとの個数（端数はグラム数）
+  def batch_params(attributes = {})
+    { record_batch: { recorded_on: Date.current, product_type: "mix", entries: { g250: "4" } }.merge(attributes) }
+  end
+
   test "未ログインでは登録できない" do
     assert_no_difference "ProductionRecord.count" do
-      post production_records_path, params: record_params
+      post production_records_path, params: batch_params
     end
 
     assert_redirected_to new_session_path
   end
 
-  test "ログイン後のトップは登録画面で、日付は今日、種類と規格は未選択" do
+  test "ログイン後のトップは登録画面で、日付は今日、種類は未選択、規格ごとの入力欄が並ぶ" do
     sign_in_as(@user)
     get root_path
 
@@ -23,15 +28,18 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", "登録"
     assert_select "input[type=date][value=?]", Date.current.to_s
     assert_select "[data-date-field-target=text]", Date.current.strftime("%Y/%m/%d")
-    assert_select "input[type=radio]", 6
+    assert_select "input[type=radio]", 2
     assert_select "input[type=radio][checked]", 0
+    %w[g250 g500 sample fraction].each do |size|
+      assert_select "input[name=?]:not([value])", "record_batch[entries][#{size}]"
+    end
   end
 
   test "登録すると、登録した内容を表示する" do
     sign_in_as(@user)
 
     assert_difference "ProductionRecord.count", 1 do
-      post production_records_path, params: record_params
+      post production_records_path, params: batch_params
     end
 
     assert_redirected_to root_path
@@ -39,25 +47,135 @@ class ProductionRecordsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#notice", /ミックス 250g × 4個（1,000g）を登録しました/
   end
 
+  test "複数の規格を、同じ日付・種類で 1回にまとめて登録する" do
+    sign_in_as(@user)
+    date = Date.current - 1
+
+    assert_difference "ProductionRecord.count", 3 do
+      post production_records_path,
+        params: batch_params(recorded_on: date, product_type: "lettuce", entries: { g250: "1", g500: "2", fraction: "130" })
+    end
+
+    records = ProductionRecord.order(:id).last(3)
+    assert_equal %w[g250 g500 fraction], records.map(&:size)
+    assert_equal [ 250, 1000, 130 ], records.map(&:grams)
+    assert_equal [ [ date, "lettuce", @user ] ], records.map { |r| [ r.recorded_on, r.product_type, r.user ] }.uniq
+    follow_redirect!
+    assert_select "#notice", "#{date.month}/#{date.day} レタスのみ 250g × 1個（250g）、500g × 2個（1,000g）、端数 130gを登録しました"
+  end
+
+  test "空と 0 の規格は登録しない" do
+    sign_in_as(@user)
+
+    assert_difference "ProductionRecord.count", 1 do
+      post production_records_path, params: batch_params(entries: { g250: "", g500: "2", sample: "0", fraction: " " })
+    end
+
+    assert_equal [ "g500" ], ProductionRecord.order(:id).last(1).map(&:size)
+  end
+
   test "登録した人は、送られた値ではなくログインしている人になる" do
     sign_in_as(@user)
-    post production_records_path, params: record_params(user_id: users(:two).id)
+    post production_records_path, params: batch_params(user_id: users(:two).id)
 
     assert_equal @user, ProductionRecord.last.user
   end
 
-  test "誤りがあると登録せず、入力した内容を残す" do
+  test "誤りがあると何も登録せず、入力した内容を残す" do
     sign_in_as(@user)
 
     assert_no_difference "ProductionRecord.count" do
-      post production_records_path, params: record_params(quantity: "1.5")
+      post production_records_path, params: batch_params(entries: { g250: "2", g500: "1.5" })
     end
 
     assert_response :unprocessable_entity
-    assert_select "#errors li", "個数は1〜999の整数で入力してください"
+    assert_select "#errors li", "500gの個数は1〜999の整数で入力してください"
     assert_select "input[value=mix][checked]"
-    assert_select "input[value=g250][checked]"
-    assert_select "#production_record_quantity[value=?]", "1.5"
+    assert_select "#entry_g250[value=?]", "2"
+    assert_select "#entry_g500[value=?]", "1.5"
+  end
+
+  test "1つも入力しないと登録せず知らせる" do
+    sign_in_as(@user)
+
+    assert_no_difference "ProductionRecord.count" do
+      post production_records_path, params: batch_params(entries: { g250: "" })
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "#errors li", "規格を1つ以上入力してください"
+  end
+
+  test "登録画面の入力が丸ごと欠けていたら、不正なリクエストとして断る" do
+    sign_in_as(@user)
+
+    assert_no_difference "ProductionRecord.count" do
+      post production_records_path, params: {}
+    end
+
+    assert_response :bad_request
+  end
+
+  test "今日以外の日付で登録したあと、登録画面はその日付のまま" do
+    sign_in_as(@user)
+    date = Date.current - 3
+    post production_records_path, params: batch_params(recorded_on: date)
+
+    get root_path
+
+    assert_select "input[type=date][value=?]", date.to_s
+    assert_select "[data-date-field-target=text]", date.strftime("%Y/%m/%d")
+  end
+
+  test "日付を続けて登録できる（登録するたびに保持し直す）" do
+    sign_in_as(@user)
+    date = Date.current - 3
+    post production_records_path, params: batch_params(recorded_on: date)
+
+    travel 20.minutes do
+      post production_records_path, params: batch_params(recorded_on: date)
+    end
+    travel 40.minutes do
+      get root_path
+
+      assert_select "input[type=date][value=?]", date.to_s
+    end
+  end
+
+  test "登録の操作が30分以上なかったら、日付は今日に戻る" do
+    sign_in_as(@user)
+    date = Date.current - 3
+    post production_records_path, params: batch_params(recorded_on: date)
+
+    travel 29.minutes do
+      get root_path
+
+      assert_select "input[type=date][value=?]", date.to_s
+    end
+    travel 31.minutes do
+      get root_path
+
+      assert_select "input[type=date][value=?]", Date.current.to_s
+    end
+  end
+
+  test "今日の日付で登録したら、保持していた日付は今日に戻る" do
+    sign_in_as(@user)
+    post production_records_path, params: batch_params(recorded_on: Date.current - 3)
+    post production_records_path, params: batch_params
+
+    get root_path
+
+    assert_select "input[type=date][value=?]", Date.current.to_s
+  end
+
+  test "登録に失敗したときは、日付を保持しない" do
+    sign_in_as(@user)
+    post production_records_path, params: batch_params(recorded_on: Date.current - 3, entries: { g250: "0" })
+
+    get root_path
+
+    assert_select "input[type=date][value=?]", Date.current.to_s
   end
 
   def create_record(attributes = {})
